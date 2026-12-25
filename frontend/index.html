@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deconstruct — Architecture Backtracker</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none'%3E%3Crect x='2' y='2.5' width='14' height='3.5' rx='0.75' stroke='%231D4ED8' stroke-width='1.5'/%3E%3Crect x='2' y='8' width='9' height='3.5' rx='0.75' stroke='%231D4ED8' stroke-width='1.5'/%3E%3Crect x='2' y='13.5' width='5' height='2.5' rx='0.5' stroke='%231D4ED8' stroke-width='1.5'/%3E%3Cline x1='13' y1='8.75' x2='16' y2='8.75' stroke='%231D4ED8' stroke-width='1.5' stroke-linecap='round'/%3E%3Cline x1='9' y1='14.75' x2='16' y2='14.75' stroke='%231D4ED8' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand" id="brandHome" aria-label="Deconstruct home">
+        <svg class="brand-mark" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <rect x="2" y="2.5" width="14" height="3.5" rx="0.75" stroke="currentColor" stroke-width="1.5" />
+          <rect x="2" y="8" width="9" height="3.5" rx="0.75" stroke="currentColor" stroke-width="1.5" />
+          <rect x="2" y="13.5" width="5" height="2.5" rx="0.5" stroke="currentColor" stroke-width="1.5" />
+          <line x1="13" y1="8.75" x2="16" y2="8.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          <line x1="9" y1="14.75" x2="16" y2="14.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+        <span class="brand-name">Deconstruct</span>
+        <span class="brand-sep" aria-hidden="true">/</span>
+        <span class="brand-project">backtaking</span>
+      </a>
+
+      <nav class="topbar-nav" aria-label="Workspace actions">
+        <button type="button" class="nav-link" id="togglePresetsBtn" aria-expanded="true" aria-controls="presetStrip">
+          Presets
+        </button>
+        <span class="status-pill" id="apiStatusPill" title="Checking backend status">
+          <span class="status-dot" id="apiStatusDot" aria-hidden="true"></span>
+          <span class="status-text" id="apiStatusText">Connecting…</span>
+        </span>
+      </nav>
+    </div>
+  </header>
+
+  <main class="workspace" id="top">
+    <section class="input-section" aria-label="Application input">
+      <div class="workspace-heading">
+        <h1 class="page-title">Application Architecture Backtracker</h1>
+        <p class="page-subtitle">
+          Paste a product URL or describe an app to generate a build blueprint using strictly free and open-source tools.
+        </p>
+      </div>
+
+      <form class="command-panel" id="analyzeForm" novalidate>
+        <div class="command-toolbar">
+          <div class="mode-switch" role="tablist" aria-label="Input mode">
+            <button
+              type="button"
+              role="tab"
+              class="mode-btn is-active"
+              id="modeUrlBtn"
+              data-mode="url"
+              aria-selected="true"
+            >
+              URL
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="mode-btn"
+              id="modeTextBtn"
+              data-mode="text"
+              aria-selected="false"
+            >
+              Describe App
+            </button>
+          </div>
+          <span class="toolbar-hint">
+            <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to analyze
+          </span>
+        </div>
+
+        <div class="command-body">
+          <div class="url-field-wrap" id="urlFieldWrap">
+            <span class="cli-prompt" aria-hidden="true">$ analyze</span>
+            <input
+              type="url"
+              id="urlInput"
+              class="cli-input mono"
+              name="url"
+              placeholder="https://excalidraw.com"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Application URL"
+            />
+          </div>
+
+          <div class="text-field-wrap is-hidden" id="textFieldWrap">
+            <textarea
+              id="textInput"
+              class="cli-textarea"
+              name="description"
+              rows="3"
+              placeholder="Describe the app, core user flows, and constraints (e.g. collaborative kanban board with offline mode and CSV export)..."
+              aria-label="Application description"
+            ></textarea>
+          </div>
+
+          <div class="command-footer">
+            <span class="field-meta" id="inputHint">
+              Extracts visible HTML, title, metadata, and tech clues before generating the blueprint.
+            </span>
+            <div class="command-actions">
+              <button type="button" class="btn btn-ghost" id="clearInputBtn" hidden>Clear</button>
+              <button type="submit" class="btn btn-primary" id="analyzeBtn">
+                <span id="analyzeBtnLabel">Analyze</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <div class="preset-strip" id="presetStrip">
+        <span class="preset-label">Samples</span>
+        <div class="preset-list" id="presetList"></div>
+      </div>
+
+      <div class="notice-banner is-hidden" id="keyNoticeBanner" role="status">
+        <span class="notice-badge">Config</span>
+        <span id="keyNoticeText">
+          <code>GEMINI_API_KEY</code> is not set in <code>.env</code>. Copy <code>.env.example</code> to <code>.env</code>, add your key, and restart the FastAPI server before running an analysis.
+        </span>
+      </div>
+    </section>
+
+    <section class="state-region" id="stateRegion" aria-live="polite">
+      <!-- Empty state -->
+      <div class="panel empty-state" id="emptyState">
+        <div class="empty-header">
+          <h2 class="section-label">Blueprint output specification</h2>
+          <span class="mono muted-text">JSON + exportable .zip</span>
+        </div>
+        <div class="spec-grid">
+          <div class="spec-row">
+            <span class="spec-index mono">01</span>
+            <div>
+              <div class="spec-title">Overview &amp; Features</div>
+              <div class="spec-desc">Two-sentence breakdown plus prioritized core features tagged Low, Medium, or High complexity.</div>
+            </div>
+          </div>
+          <div class="spec-row">
+            <span class="spec-index mono">02</span>
+            <div>
+              <div class="spec-title">Free Stack Matrix</div>
+              <div class="spec-desc">Frontend, Backend, Database, Auth, and Hosting mapped to open-source tools with rationale and alternatives.</div>
+            </div>
+          </div>
+          <div class="spec-row">
+            <span class="spec-index mono">03</span>
+            <div>
+              <div class="spec-title">Folder Tree</div>
+              <div class="spec-desc">Plain-text ASCII repository layout ready to copy or unpack directly as starter directories.</div>
+            </div>
+          </div>
+          <div class="spec-row">
+            <span class="spec-index mono">04</span>
+            <div>
+              <div class="spec-title">Build Steps &amp; Export ZIP</div>
+              <div class="spec-desc">Ordered implementation checklist with copyable terminal commands and a downloadable <code>README.md</code> archive.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading state -->
+      <div class="panel loading-state is-hidden" id="loadingState">
+        <div class="loading-header">
+          <div class="loading-title-group">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="loading-title">Generating architecture blueprint…</span>
+          </div>
+          <span class="mono elapsed-timer" id="elapsedTimer">0.0s</span>
+        </div>
+        <ol class="pipeline-steps" id="pipelineSteps">
+          <li class="pipeline-step" data-stage="0">
+            <span class="step-marker mono">01</span>
+            <span class="step-label" id="stageLabel0">Fetching page</span>
+            <span class="step-state mono">Pending</span>
+          </li>
+          <li class="pipeline-step" data-stage="1">
+            <span class="step-marker mono">02</span>
+            <span class="step-label">Mapping features</span>
+            <span class="step-state mono">Pending</span>
+          </li>
+          <li class="pipeline-step" data-stage="2">
+            <span class="step-marker mono">03</span>
+            <span class="step-label">Building blueprint</span>
+            <span class="step-state mono">Pending</span>
+          </li>
+        </ol>
+        <p class="loading-target mono" id="loadingTarget"></p>
+      </div>
+
+      <!-- Error state -->
+      <div class="panel error-state is-hidden" id="errorState" role="alert">
+        <div class="error-header">
+          <span class="error-code mono" id="errorCode">ERROR</span>
+          <h2 class="error-title" id="errorTitle">Unable to analyze application</h2>
+        </div>
+        <p class="error-message" id="errorMessage"></p>
+        <div class="error-actions">
+          <button type="button" class="btn btn-secondary" id="switchModeOnErrorBtn" hidden>
+            Switch to Describe App
+          </button>
+          <button type="button" class="btn btn-primary" id="retryBtn">Retry</button>
+        </div>
+      </div>
+
+      <!-- Results state -->
+      <article class="panel results-panel is-hidden" id="resultsPanel">
+        <div class="results-header">
+          <div class="results-title-block">
+            <div class="results-meta-top">
+              <span class="meta-tag mono" id="resultSourceTag">text</span>
+              <span class="meta-model mono" id="resultModelTag"></span>
+            </div>
+            <h2 class="result-app-name" id="resultAppName"></h2>
+            <p class="result-summary" id="resultSummary"></p>
+            <div class="result-stats mono" id="resultStats"></div>
+          </div>
+          <div class="results-header-actions">
+            <button type="button" class="btn btn-secondary" id="copyJsonBtn">Copy JSON</button>
+            <button type="button" class="btn btn-primary" id="headerExportZipBtn">Export ZIP</button>
+          </div>
+        </div>
+
+        <div class="tabs-bar" role="tablist" aria-label="Blueprint sections">
+          <button type="button" role="tab" class="tab-btn is-active" data-tab="overview" aria-selected="true">
+            Overview &amp; Features
+          </button>
+          <button type="button" role="tab" class="tab-btn" data-tab="stack" aria-selected="false">
+            Free Stack Matrix
+          </button>
+          <button type="button" role="tab" class="tab-btn" data-tab="tree" aria-selected="false">
+            Folder Tree
+          </button>
+          <button type="button" role="tab" class="tab-btn" data-tab="steps" aria-selected="false">
+            Build Steps
+          </button>
+          <button type="button" role="tab" class="tab-btn" data-tab="export" aria-selected="false">
+            Export ZIP
+          </button>
+        </div>
+
+        <div class="tab-panels">
+          <section class="tab-panel" id="tab-overview" role="tabpanel"></section>
+          <section class="tab-panel is-hidden" id="tab-stack" role="tabpanel"></section>
+          <section class="tab-panel is-hidden" id="tab-tree" role="tabpanel"></section>
+          <section class="tab-panel is-hidden" id="tab-steps" role="tabpanel"></section>
+          <section class="tab-panel is-hidden" id="tab-export" role="tabpanel"></section>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span class="mono">Deconstruct · backtaking</span>
+      <span>Free &amp; open-source architecture blueprints · Local FastAPI + Gemini</span>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
