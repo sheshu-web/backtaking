@@ -2,6 +2,20 @@
 
 **Deconstruct** is a local-first Application Architecture Backtracker & Free-Stack Blueprint Generator. Paste a product URL or describe an application, and it breaks the product down into core features, a strictly free and open-source stack matrix, an ASCII folder structure, ordered build steps with copyable terminal commands, and an exportable `.zip` starter archive.
 
+**Live demo:** https://backtaking.onrender.com/ *(free instance — first load may take 50+ seconds while it wakes up)*
+
+## What each blueprint includes
+
+- **Core features** with Low/Medium/High complexity
+- **Free-stack score + cost comparison** — original-style estimated monthly cost vs free version cost, with estimated savings and assumptions (rough estimate, not a quote)
+- **Free & open-source stack matrix** (Frontend, Backend, Database, Auth, Hosting)
+- **Database schema** — tables, columns, relationships, and a copyable Mermaid ER diagram
+- **API routes list** — method, path, purpose, auth, request/response summaries
+- **Difficulty score** — Easy/Medium/Hard with score, reason, and MVP time estimate
+- **Security + legal warning and checklists** — build an original, inspired-by version; do not copy code, branding, logos, text, or images
+- **Antigravity / Cursor prompt export** — copy or download a ready-to-paste build prompt
+- **Folder tree, build steps, README preview, and Export ZIP**
+
 ## Project Structure
 
 ```text
