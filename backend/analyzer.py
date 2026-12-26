@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from .schemas import BlueprintPayload
 from .scraper import ScrapedPage
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 SYSTEM_INSTRUCTION = """You are a senior software architect creating practical, grounded build blueprints.
 Your job is to "backtrack" a web application or product description into an actionable, step-by-step build plan using STRICTLY free and open-source technologies.
@@ -26,7 +26,13 @@ Rules you must follow:
 6. `folder_structure`: Provide a clean plain-text ASCII tree using `├──`, `└──`, and `│` connectors. Keep it realistic and well-organized (roughly 18–35 lines). Put a root folder name ending with `/` on the first line.
 7. `build_steps`: Provide 6 to 9 ordered steps (`step_number` starting at 1) from initializing the repository to running locally and deploying. Include practical, copy-pasteable `terminal_commands` matching the exact stack you chose (use OS-agnostic or clearly labeled commands).
 8. `readme_markdown`: Write a complete, clean, ready-to-use `README.md` (overview, stack table, folder layout, local setup instructions, environment variables, and run commands). Do not include placeholder lorem ipsum.
-9. Return strictly valid JSON matching the requested schema. No markdown fences around the JSON."""
+9. `cost_comparison`: Give a `free_stack_score` (0-100) for how completely the free stack replaces paid services. Estimate `original_estimated_monthly_cost_usd` (typical paid SaaS/hosting at small scale), `free_version_monthly_cost_usd` (usually 0), and `estimated_monthly_savings_usd` (= original - free, never negative). Add `cost_notes` saying this is a rough estimate, not a quote, plus `assumptions`.
+10. `database_schema`: List core `tables` (name, purpose, columns with name/type/constraints), plain-English `relationships`, and `mermaid_er_diagram` as valid Mermaid `erDiagram` source without markdown fences.
+11. `api_routes`: List the core REST routes for the MVP with method, path, purpose, `auth_required`, and short request/response summaries.
+12. `difficulty`: Set `level` to exactly "Easy", "Medium", or "Hard", a `score` from 1-10, a `reason` naming the hardest parts, and an `estimated_time` for a solo developer MVP.
+13. `security_legal`: Include a clear `warning` to build an original inspired-by version and not copy code, branding, logos, text, images, or other protected material, and not bypass access controls, paywalls, or terms. Add practical `security_checklist` and `legal_checklist` items.
+14. `agent_prompt`: Write complete copy-paste `antigravity_prompt` and `cursor_prompt` that tell the AI IDE to build only the MVP from this blueprint (features, free stack, folder structure, database schema, API routes, build steps), use original branding/content, and report how to run and test it.
+15. Return strictly valid JSON matching the requested schema. No markdown fences around the JSON."""
 
 
 class AnalyzerError(Exception):
@@ -97,7 +103,74 @@ def _normalize_blueprint(blueprint: BlueprintPayload) -> BlueprintPayload:
         tree = "\n".join(lines).strip()
     blueprint.folder_structure = tree
 
+    # Cost comparison: keep savings consistent and non-negative
+    cost = blueprint.cost_comparison
+    cost.free_stack_score = max(0, min(100, cost.free_stack_score))
+    cost.estimated_monthly_savings_usd = max(
+        0.0,
+        round(cost.original_estimated_monthly_cost_usd - cost.free_version_monthly_cost_usd, 2),
+    )
+    if not cost.cost_notes:
+        cost.cost_notes = "Rough small-scale estimate only, not a quote. Actual costs vary with usage and hosting."
+
+    # Difficulty score stays in range
+    blueprint.difficulty.score = max(1, min(10, blueprint.difficulty.score))
+
+    # Mermaid ER diagram fallback built from tables when the model omits it
+    schema = blueprint.database_schema
+    diagram = (schema.mermaid_er_diagram or "").strip()
+    if diagram.startswith("```"):
+        lines = diagram.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        diagram = "\n".join(lines).strip()
+    if not diagram and schema.tables:
+        lines = ["erDiagram"]
+        for table in schema.tables:
+            lines.append(f"    {table.name} {{")
+            for column in table.columns:
+                col_type = (column.type or "text").split()[0]
+                lines.append(f"        {col_type} {column.name}")
+            lines.append("    }")
+        diagram = "\n".join(lines)
+    schema.mermaid_er_diagram = diagram
+
+    # Agent prompt fallback so export always works
+    if not blueprint.agent_prompt.antigravity_prompt.strip():
+        blueprint.agent_prompt.antigravity_prompt = _fallback_agent_prompt(blueprint, "Google Antigravity")
+    if not blueprint.agent_prompt.cursor_prompt.strip():
+        blueprint.agent_prompt.cursor_prompt = _fallback_agent_prompt(blueprint, "Cursor")
+
     return blueprint
+
+
+def _fallback_agent_prompt(blueprint: BlueprintPayload, tool_name: str) -> str:
+    features = "\n".join(f"- {f.name}: {f.description}" for f in blueprint.core_features)
+    stack = "\n".join(
+        f"- {s.layer}: {s.recommended_tool} (alternative: {s.alternative})"
+        for s in blueprint.free_stack
+    )
+    routes = "\n".join(f"- {r.method} {r.path} — {r.purpose}" for r in blueprint.api_routes)
+    tables = "\n".join(f"- {t.name}: {t.purpose}" for t in blueprint.database_schema.tables)
+    steps = "\n".join(f"{s.step_number}. {s.title}: {s.details}" for s in blueprint.build_steps)
+    return (
+        f"Build the MVP of \"{blueprint.app_name}\" in {tool_name}.\n\n"
+        f"Summary: {blueprint.summary}\n\n"
+        "Rules:\n"
+        "- Use only the free and open-source stack below. No paid-only SaaS.\n"
+        "- Build an original, inspired-by product. Do not copy any existing product's "
+        "code, branding, logos, text, or images.\n"
+        "- Build the MVP only; label any demo/sample data clearly.\n"
+        "- Report the files changed, how to run it, and the checks you ran.\n\n"
+        f"Core features:\n{features}\n\n"
+        f"Free stack:\n{stack}\n\n"
+        f"Folder structure:\n{blueprint.folder_structure}\n\n"
+        f"Database tables:\n{tables or '- (design from the features above)'}\n\n"
+        f"API routes:\n{routes or '- (design REST routes from the features above)'}\n\n"
+        f"Build steps:\n{steps}\n"
+    )
 
 
 def _extract_json_text(raw: Optional[str]) -> str:
