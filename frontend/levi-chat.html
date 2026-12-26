@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Levi AI Chat — Prototype</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#131314;color:#e3e3e3;height:100vh;display:flex}
+aside{width:280px;background:#1e1f20;padding:16px;display:flex;flex-direction:column;gap:12px}
+.logo{font-size:22px;font-weight:700}.logo span{color:#8ab4f8}
+button{cursor:pointer;border:0;border-radius:999px;padding:10px 16px;background:#282a2c;color:#e3e3e3}
+button:hover{background:#333537}.new{background:#8ab4f8;color:#062e6f;font-weight:700;text-align:left}
+input,select,textarea{background:#282a2c;color:#e3e3e3;border:1px solid #444746;border-radius:12px;padding:10px}
+#history{overflow:auto;display:flex;flex-direction:column;gap:6px}.hist{text-align:left;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+#chat{flex:1;overflow:auto;padding:24px;max-width:900px;width:100%;margin:auto}
+.hero{font-size:42px;font-weight:600;margin:8vh 0 24px;background:linear-gradient(90deg,#8ab4f8,#c58af9,#f28b82);-webkit-background-clip:text;color:transparent}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.card{background:#1e1f20;border-radius:16px;padding:16px;text-align:left;min-height:110px}
+.msg{margin:18px 0;line-height:1.6;white-space:pre-wrap}.user{background:#282a2c;border-radius:18px;padding:12px 16px;margin-left:auto;max-width:75%}
+.ai{max-width:90%}.ai:before{content:"✦ ";color:#8ab4f8}
+.composer{max-width:900px;width:calc(100% - 32px);margin:0 auto 18px;background:#1e1f20;border:1px solid #444746;border-radius:28px;padding:12px}
+textarea{width:100%;border:0;background:transparent;resize:none;font-size:16px;outline:none}
+.row{display:flex;gap:8px;align-items:center}.row .sp{flex:1}.send{background:#8ab4f8;color:#062e6f;font-weight:700}
+#preview{max-width:160px;border-radius:12px;display:none;margin:8px}.note{font-size:12px;color:#9aa0a6;text-align:center}
+@media(max-width:700px){aside{display:none}.hero{font-size:32px}}
+</style></head><body>
+<aside>
+<div class="logo">✦ Levi <span>AI Chat</span></div>
+<button class="new" onclick="newChat()">＋ New chat</button>
+<input id="search" placeholder="Search history…" oninput="renderHistory()">
+<div id="history"></div>
+<div class="note">Real AI via Deconstruct backend<br>History saved in this browser</div>
+</aside>
+<main>
+<header><strong>Levi AI Chat</strong>
+<select id="model"><option>Levi Flash (real AI)</option></select></header>
+<section id="chat"></section>
+<div class="composer">
+<img id="preview" alt="upload preview">
+<textarea id="prompt" rows="2" placeholder="Ask Levi AI…"></textarea>
+<div class="row">
+<label><button type="button" onclick="document.getElementById('file').click()">＋ Image</button></label>
+<input id="file" type="file" accept="image/*" hidden>
+<button onclick="mic()">🎙 Mic</button><div class="sp"></div>
+<button class="send" onclick="send()">Send ➤</button></div>
+</div><div class="note">Levi AI Chat — real AI replies via Deconstruct backend. First reply may take ~30s if server was sleeping.</div>
+</main>
+<script>
+let chats=JSON.parse(localStorage.getItem('leviChats')||'[]'),current=null;
+const chatEl=document.getElementById('chat'),promptEl=document.getElementById('prompt');
+function save(){localStorage.setItem('leviChats',JSON.stringify(chats))}
+function newChat(){current={id:Date.now(),title:'New chat',msgs:[]};chats.unshift(current);save();render();renderHistory()}
+function renderHistory(){const q=document.getElementById('search').value.toLowerCase();document.getElementById('history').innerHTML=chats.filter(c=>c.title.toLowerCase().includes(q)).map(c=>`<button class="hist" onclick="openChat(${c.id})">💬 ${c.title}</button>`).join('')}
+function openChat(id){current=chats.find(c=>c.id===id);render()}
+function render(){if(!current||!current.msgs.length){chatEl.innerHTML=`<div class="hero">Hello, Levi.<br>How can I help?</div><div class="cards">${['Write a shop ad caption','Explain photosynthesis simply','Give a YouTube Short idea','Plan my study today'].map(s=>`<button class="card" onclick="ask('${s}')">${s}</button>`).join('')}</div>`;return}
+chatEl.innerHTML=current.msgs.map(m=>`<div class="msg ${m.role}">${m.text.replace(/</g,'&lt;')}</div>`).join('');chatEl.scrollTop=chatEl.scrollHeight}
+function ask(s){promptEl.value=s;send()}
+function replyFor(t){t=t.toLowerCase().trim();
+if(['hi','hello','hey','hi levi','hello levi'].includes(t))return 'Hi! How can I help you today?';
+if(t.includes('caption')||t.includes('ad'))return 'Demo reply: “New collection is here! Visit our shop today and pick your favourite style.”\n\nNext real step: connect this UI to FastAPI + a local model (Ollama) using the blueprint streaming route.';
+if(t.includes('youtube')||t.includes('short'))return 'Demo idea: “Why does your brain freeze?” — shocking first frame, 20 seconds, small bottom subtitles, loop ending.';
+if(t.includes('study')||t.includes('plan'))return 'Demo plan:\n1) 25 min Python\n2) 5 min break\n3) 25 min project work\n4) Write 3 lines: what you learned.';
+if(t.includes('photosynthesis'))return 'Plants use sunlight, water and air to make food. Oxygen comes out as a bonus.';
+return 'I understood: “'+t+'”\n\nThis is a demo prototype, so my answers are limited right now. Connect a real AI model later for full answers.'}
+const API='https://backtaking.onrender.com/api/chat';
+async function realReply(text,history){
+const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,history})});
+if(!r.ok)throw new Error('api '+r.status);
+const d=await r.json();if(!d.reply)throw new Error('empty');return d.reply}
+async function send(){const text=promptEl.value.trim();if(!text)return;if(!current)newChat();
+const history=current.msgs.slice(-10).map(m=>({role:m.role,text:m.text}));
+current.msgs.push({role:'user',text});if(current.title==='New chat')current.title=text.slice(0,40);promptEl.value='';save();render();renderHistory();
+const msg={role:'ai',text:'Thinking… ▌'};current.msgs.push(msg);render();
+let full;
+try{full=await realReply(text,history)}
+catch(e){full=replyFor(text)+'\n\n(Real AI backend not reachable yet — demo reply. If this keeps happening, backend deploy may still be pending.)'}
+let out='';
+for(const word of full.split(' ')){out+=word+' ';msg.text=out+'▌';render();await new Promise(r=>setTimeout(r,20))}
+msg.text=out.trim();save();render()}
+promptEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(f){const p=document.getElementById('preview');p.src=URL.createObjectURL(f);p.style.display='block';promptEl.value='Describe this image (demo): '+f.name}};
+function mic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){alert('Mic speech not supported in this browser — demo button.');return}const r=new R();r.onresult=e=>promptEl.value=e.results[0][0].transcript;r.start()}
+if(chats.length){current=chats[0]}else{newChat()}render();renderHistory();
+</script></body></html>
