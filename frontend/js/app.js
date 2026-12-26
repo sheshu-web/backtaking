@@ -2,8 +2,11 @@ import { analyzeApp, checkHealth, exportBlueprintZip, slugifyAppName } from "./a
 import { copyText } from "./clipboard.js";
 import { SAMPLE_PRESETS } from "./presets.js";
 import {
+  renderApiTab,
+  renderDatabaseTab,
   renderExportTab,
   renderOverviewTab,
+  renderPromptTab,
   renderStackTab,
   renderStepsTab,
   renderTreeTab,
@@ -74,7 +77,10 @@ const dom = {
     overview: document.getElementById("tab-overview"),
     stack: document.getElementById("tab-stack"),
     tree: document.getElementById("tab-tree"),
+    database: document.getElementById("tab-database"),
+    api: document.getElementById("tab-api"),
     steps: document.getElementById("tab-steps"),
+    prompt: document.getElementById("tab-prompt"),
     export: document.getElementById("tab-export"),
   },
 };
@@ -231,11 +237,21 @@ function renderBlueprint(blueprint) {
   const featureCount = Array.isArray(blueprint.core_features) ? blueprint.core_features.length : 0;
   const stackCount = Array.isArray(blueprint.free_stack) ? blueprint.free_stack.length : 0;
   const stepCount = Array.isArray(blueprint.build_steps) ? blueprint.build_steps.length : 0;
-  dom.resultStats.textContent = `${featureCount} features · ${stackCount} stack layers · ${stepCount} build steps`;
+  const routeCount = Array.isArray(blueprint.api_routes) ? blueprint.api_routes.length : 0;
+  const tableCount = Array.isArray(blueprint.database_schema?.tables)
+    ? blueprint.database_schema.tables.length
+    : 0;
+  const difficultyLevel = blueprint.difficulty?.level || "Medium";
+  dom.resultStats.textContent =
+    `${featureCount} features · ${stackCount} stack layers · ${stepCount} build steps · ` +
+    `${tableCount} tables · ${routeCount} API routes · difficulty ${difficultyLevel}`;
 
   renderOverviewTab(dom.tabPanels.overview, blueprint);
   renderStackTab(dom.tabPanels.stack, blueprint);
   renderTreeTab(dom.tabPanels.tree, blueprint);
+  renderDatabaseTab(dom.tabPanels.database, blueprint);
+  renderApiTab(dom.tabPanels.api, blueprint);
+  renderPromptTab(dom.tabPanels.prompt, blueprint);
   renderStepsTab(dom.tabPanels.steps, blueprint, state.checkedSteps, (stepNum, checked) => {
     if (checked) state.checkedSteps.add(stepNum);
     else state.checkedSteps.delete(stepNum);
