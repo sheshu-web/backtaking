@@ -1006,7 +1006,87 @@ kbd {
   overflow-y: auto;
 }
 
+/* Cost / difficulty / legal insights */
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.insight-card {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  padding: 12px 14px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.insight-title {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.score-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.score-value {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 8px;
+}
+
+.mini-table td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.mini-table td:last-child {
+  text-align: right;
+}
+
+.plain-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.legal-warning {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius-sm);
+  color: var(--warn-text);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.insight-gap {
+  margin-bottom: 14px;
+}
+
+.insight-gap-top {
+  margin-top: 16px;
+}
+
 @media (max-width: 720px) {
+  .insights-grid {
+    grid-template-columns: 1fr;
+  }
   .spec-grid {
     grid-template-columns: 1fr;
   }
