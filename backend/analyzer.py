@@ -243,3 +243,63 @@ async def generate_blueprint(prompt: str) -> tuple[BlueprintPayload, str]:
         ) from exc
 
     return _normalize_blueprint(blueprint), model_name
+
+
+CHAT_SYSTEM_INSTRUCTION = (
+    "You are Levi AI Chat, a friendly helpful assistant. "
+    "Reply in simple, clear language. If the user writes in Telugu (romanised) or mixes Telugu and English, reply in the same mix. "
+    "Keep answers helpful and not overly long unless asked. "
+    "If greeted with hi/hello, reply warmly like 'Hi! How can I help you today?'"
+)
+
+
+async def generate_chat_reply(message: str, history: list | None = None) -> tuple[str, str]:
+    """Real AI chat reply via Gemini. Returns (reply, model). Raises AnalyzerError."""
+    api_key = get_api_key()
+    if not api_key:
+        raise AnalyzerError(
+            "GEMINI_API_KEY is not configured on the server.",
+            status_code=503,
+        )
+    model_name = get_model_name()
+    client = genai.Client(api_key=api_key)
+
+    contents = []
+    for item in (history or [])[-10:]:
+        role = getattr(item, "role", None) or (item.get("role") if isinstance(item, dict) else "user")
+        text = getattr(item, "text", None) or (item.get("text") if isinstance(item, dict) else "")
+        if not text:
+            continue
+        contents.append(
+            types.Content(
+                role="model" if role in ("ai", "model", "assistant") else "user",
+                parts=[types.Part(text=str(text)[:8000])],
+            )
+        )
+    contents.append(types.Content(role="user", parts=[types.Part(text=message)]))
+
+    config = types.GenerateContentConfig(
+        system_instruction=CHAT_SYSTEM_INSTRUCTION,
+        temperature=0.7,
+    )
+    try:
+        response = await client.aio.models.generate_content(
+            model=model_name,
+            contents=contents,
+            config=config,
+        )
+    except APIError as exc:
+        code = getattr(exc, "code", None) or 502
+        msg = str(exc)
+        if code in (401, 403) or "API_KEY_INVALID" in msg:
+            raise AnalyzerError("Gemini API authentication failed.", status_code=401) from exc
+        if code == 429 or "RESOURCE_EXHAUSTED" in msg:
+            raise AnalyzerError("Gemini API rate limit or quota reached. Wait a moment and try again.", status_code=429) from exc
+        raise AnalyzerError(f"Gemini API error: {msg}", status_code=502) from exc
+    except Exception as exc:
+        raise AnalyzerError(f"Failed to communicate with Gemini API: {exc}", status_code=502) from exc
+
+    reply = (getattr(response, "text", None) or "").strip()
+    if not reply:
+        raise AnalyzerError("Gemini returned an empty reply. Please retry.", status_code=502)
+    return reply, model_name

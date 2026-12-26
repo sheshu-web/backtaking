@@ -205,6 +205,23 @@ class AnalyzeResponse(BlueprintPayload):
     source_meta: SourceMeta
 
 
+class ChatMessage(BaseModel):
+    role: Literal["user", "ai", "model", "assistant"]
+    text: str = Field(..., min_length=1, max_length=8000)
+
+
+class ChatRequest(BaseModel):
+    """Payload for POST /api/chat (Levi AI Chat prototype)."""
+
+    message: str = Field(..., min_length=1, max_length=8000)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=20)
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    model: str
+
+
 class ExportZipRequest(BaseModel):
     """Payload accepted by POST /api/export-zip (matches analyze response)."""
 

@@ -19,10 +19,18 @@ from .analyzer import (
     build_prompt_from_text,
     build_prompt_from_url,
     generate_blueprint,
+    generate_chat_reply,
     get_api_key,
     get_model_name,
 )
-from .schemas import AnalyzeRequest, AnalyzeResponse, ExportZipRequest, SourceMeta
+from .schemas import (
+    AnalyzeRequest,
+    AnalyzeResponse,
+    ChatRequest,
+    ChatResponse,
+    ExportZipRequest,
+    SourceMeta,
+)
 from .scraper import ScrapeError, fetch_and_extract
 from .zipper import build_blueprint_zip
 
@@ -35,7 +43,7 @@ app = FastAPI(
 # Configure CORS for local frontend development
 raw_origins = os.getenv(
     "CORS_ORIGINS",
-    "http://127.0.0.1:5500,http://localhost:5500,http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:8000,http://localhost:8000,null",
+    "*",
 )
 allowed_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
 
@@ -102,6 +110,19 @@ async def analyze_application(payload: AnalyzeRequest) -> AnalyzeResponse:
             model=model_name,
         ),
     )
+
+
+@app.post("/api/chat", response_model=ChatResponse)
+async def chat(payload: ChatRequest) -> ChatResponse:
+    """Real AI chat for the Levi AI Chat prototype, using server GEMINI_API_KEY."""
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+    try:
+        reply, model_name = await generate_chat_reply(message, payload.history)
+    except AnalyzerError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return ChatResponse(reply=reply, model=model_name)
 
 
 @app.post("/api/export-zip")
