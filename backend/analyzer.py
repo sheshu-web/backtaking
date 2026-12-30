@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import random
 import os
 from typing import Optional
 
@@ -13,6 +15,49 @@ from .schemas import BlueprintPayload
 from .scraper import ScrapedPage
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_FALLBACK_MODEL = "gemini-3.8-flash"
+TRANSIENT_STATUS_CODES = {500, 502, 503, 504}
+
+
+def get_fallback_model_name() -> str:
+    return os.getenv("GEMINI_FALLBACK_MODEL") or DEFAULT_FALLBACK_MODEL
+
+
+def _is_transient_error(exc: Exception) -> bool:
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    msg = str(exc).upper()
+    if code in (400, 401, 403, 404, 429) or "API_KEY_INVALID" in msg or "RESOURCE_EXHAUSTED" in msg:
+        return False
+    if code in TRANSIENT_STATUS_CODES:
+        return True
+    markers = ("500", "502", "503", "504", "UNAVAILABLE", "TIMEOUT", "TIMED OUT", "CONNECTION", "CONNECTERROR", "READERROR", "NETWORK")
+    return any(marker in msg for marker in markers) or isinstance(exc, (TimeoutError, ConnectionError))
+
+
+async def _generate_with_retry(client, contents, config):
+    primary = get_model_name()
+    fallback = get_fallback_model_name()
+    plan = [(primary, 3)]
+    if fallback and fallback != primary:
+        plan.append((fallback, 2))
+    delay = 0.5
+    last_exc = None
+    total = sum(attempts for _, attempts in plan)
+    done = 0
+    for model_name, attempts in plan:
+        for _ in range(attempts):
+            done += 1
+            try:
+                response = await client.aio.models.generate_content(model=model_name, contents=contents, config=config)
+                return response, model_name
+            except Exception as exc:
+                if not _is_transient_error(exc):
+                    raise
+                last_exc = exc
+                if done < total:
+                    await asyncio.sleep(min(delay, 4.0) + random.uniform(0, 0.25))
+                    delay = min(delay * 2, 4.0)
+    raise AnalyzerError("Gemini is temporarily unavailable after retries on the primary and fallback models. Please try again shortly.", status_code=503) from last_exc
 
 SYSTEM_INSTRUCTION = """You are a senior software architect creating practical, grounded build blueprints.
 Your job is to "backtrack" a web application or product description into an actionable, step-by-step build plan using STRICTLY free and open-source technologies.
@@ -206,11 +251,9 @@ async def generate_blueprint(prompt: str) -> tuple[BlueprintPayload, str]:
     )
 
     try:
-        response = await client.aio.models.generate_content(
-            model=model_name,
-            contents=prompt,
-            config=config,
-        )
+        response, model_name = await _generate_with_retry(client, prompt, config)
+    except AnalyzerError:
+        raise
     except APIError as exc:
         code = getattr(exc, "code", None) or 502
         msg = str(exc)
@@ -283,11 +326,9 @@ async def generate_chat_reply(message: str, history: list | None = None) -> tupl
         temperature=0.7,
     )
     try:
-        response = await client.aio.models.generate_content(
-            model=model_name,
-            contents=contents,
-            config=config,
-        )
+        response, model_name = await _generate_with_retry(client, contents, config)
+    except AnalyzerError:
+        raise
     except APIError as exc:
         code = getattr(exc, "code", None) or 502
         msg = str(exc)
