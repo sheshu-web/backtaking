@@ -21,6 +21,7 @@ from .analyzer import (
     generate_blueprint,
     generate_chat_reply,
     get_api_key,
+    get_fallback_model_name,
     get_model_name,
 )
 from .schemas import (
@@ -64,6 +65,7 @@ async def health_check() -> dict:
         "project": "backtaking",
         "gemini_configured": bool(get_api_key()),
         "model": get_model_name(),
+        "fallback_model": get_fallback_model_name(),
     }
 
 
